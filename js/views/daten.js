@@ -5,6 +5,7 @@ import { LAYERS, layer, SYMBOLS, symbol, LINE_TYPES, CATEGORIES, STATUS, BOM_STA
 import { openPanel, panelsOf, focusPanel, instance } from '../core/wm.js';
 import { view, inp, numIn, selIn, layerOpts, roomName, lchip, btn, openRoom, showInPlan, copy, kpi } from './common.js';
 import { buildSample } from '../data/beispiel.js';
+import { buildMusterhaus } from '../data/musterhaus.js';
 import { F, saveAs, saveFile, openFile, openProjectData, fileText, download, newProject } from '../core/datei.js';
 import { C, configure, signIn, signUp, signOut, loggedIn, cloudSave, cloudList, cloudLoad, cloudDelete, setAuto } from '../core/cloud.js';
 
@@ -48,10 +49,19 @@ export function createData(root) {
     const ta = h('textarea', { rows: 5, class: 'mono', placeholder: 'Projektdatei (JSON) hier einfügen …', 'aria-label': 'Projekt-JSON' });
     el.append(h('div', { class: 'row' }, btn('Projektdatei in Zwischenablage', () => navigator.clipboard?.writeText(fileText()).then(() => toast('In die Zwischenablage kopiert'), () => { ta.value = fileText(); toast('Kopieren nicht erlaubt – Text unten markieren und kopieren'); }), 'ghost')),
       ta, h('div', { class: 'row' }, btn('Eingefügten Text öffnen', () => { try { openProjectData(JSON.parse(ta.value)); } catch (e) { toast('Ungültige Projektdatei'); } }, 'ghost')));
-    el.append(h('h3', { text: 'Zurücksetzen' }), h('p', { class: 'muted', text: 'Lädt das Beispielprojekt neu. Rückgängig ist möglich (Strg+Z).' }),
-      h('div', { class: 'row' }, btn('Beispielprojekt neu laden', async () => { const s = await buildSample(); s.id = S.p.id; s.meta.start = s.tasks[0].start; commit('Beispiel laden', P => { for (const k of Object.keys(P)) delete P[k]; Object.assign(P, s); }); }, 'ghost danger')));
+    el.append(h('h3', { text: 'Beispielprojekte' }), h('p', { class: 'muted', text: 'Ersetzt das geöffnete Projekt (vorher speichern!). Rückgängig ist mit Strg+Z möglich.' }),
+      h('div', { class: 'row' },
+        btn('Musterhaus (EFH-Neubau) laden', () => loadExample(buildMusterhaus()), 'ghost'),
+        btn('Bestandsumbau (Plan 1282) laden', async () => { const s = await buildSample(); s.meta.start = s.tasks[0].start; loadExample(s); }, 'ghost')));
   });
   // Speicher-Status (Datei, Supabase) live nachführen, solange nicht getippt wird
   const off = on(w => { if (w !== 'save') return; const a = document.activeElement; if (a && root.contains(a) && /INPUT|TEXTAREA/.test(a.tagName)) return; vw.update(); });
   return { update: vw.update, destroy: () => { off(); vw.destroy(); } };
+}
+
+function loadExample(p) {
+  commit('Beispiel laden', P => { for (const k of Object.keys(P)) delete P[k]; Object.assign(P, p); });
+  setProject(S.p, { keepUndo: true });
+  window.dispatchEvent(new Event('hp:reset-layout'));
+  toast('Geladen: ' + p.name);
 }

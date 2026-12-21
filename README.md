@@ -31,6 +31,7 @@ Hausplanung im Browser: Grundriss über mehrere Geschosse mit Treppen und Niveau
 | `js/calc/simulation.js` | Simulation je Gewerk (Spannungsfall, Trinkwasser-Spitzendurchfluss, Abwasser, Heizung/Pumpe, Lüftungsbilanz) |
 | `js/calc/heizlast.js` | Vereinfachte Heizlast je Raum aus U-Werten (Wände, Fenster, Türen, Boden, Dach) und Luftwechsel |
 | `js/data/stammdaten.js` | Gewerke-Ebenen, Symbole mit Kennwerten, Leitungstypen (Material, Ø, Dämmung), Wandtypen (Farbe, U-Wert), Kategorien |
+| `js/data/musterhaus.js` | Standard-Beispiel: frei erfundenes Einfamilienhaus (EG/OG, Wärmepumpe, FBH, alle Gewerke verbunden) |
 | `js/data/beispiel.js` | Beispielprojekt: Katalog, Ressourcen, Aufgaben, Beispiel-Installationen |
 | `js/views/common.js` | Gemeinsame Bausteine der Fachfenster |
 | `js/views/eigenschaften.js` | Eigenschaften der Auswahl |
