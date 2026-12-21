@@ -5,12 +5,16 @@ import { LAYERS, layer, SYMBOLS, symbol, LINE_TYPES, CATEGORIES, STATUS, BOM_STA
 import { openPanel, panelsOf, focusPanel, instance } from '../core/wm.js';
 import { view, inp, numIn, selIn, layerOpts, roomName, lchip, btn, openRoom, showInPlan, copy, kpi } from './common.js';
 import { buildSample } from '../data/beispiel.js';
-import { F, saveAs, saveFile, openFile, openProjectData, fileText, download } from '../core/datei.js';
+import { F, saveAs, saveFile, openFile, openProjectData, fileText, download, newProject } from '../core/datei.js';
 import { C, configure, signIn, signUp, signOut, loggedIn, cloudSave, cloudList, cloudLoad, cloudDelete, setAuto } from '../core/cloud.js';
 
 export function createData(root) {
   let list = null, pw = '';
   const vw = view(root, el => {
+    // ---------- Projekt ----------
+    el.append(h('h3', { text: 'Projekt: ' + (S.p.name || '') }), h('div', { class: 'row' },
+      btn('Neues Projekt …', async () => { if (await newProject(false) && loggedIn()) cloudSave(); }),
+      btn('Kopie als neues Projekt …', async () => { if (await newProject(true) && loggedIn()) cloudSave(); }, 'ghost')));
     // ---------- Projektdatei ----------
     const fsa = typeof window.showSaveFilePicker === 'function';
     el.append(h('h3', { text: 'Projektdatei (JSON)' }),
@@ -32,7 +36,7 @@ export function createData(root) {
         h('div', { class: 'row' }, btn('Anmelden', async () => { if (await signIn(em.value.trim(), pwi.value)) { pw = ''; toast('Bei Supabase angemeldet'); } }), btn('Konto anlegen', async () => { await signUp(em.value.trim(), pwi.value); }, 'ghost')));
     } else {
       el.append(h('p', { text: `Angemeldet als ${C.session.user || C.email}. Status: ${C.state}${C.lastSync ? ' (' + C.lastSync.toLocaleTimeString('de-DE') + ')' : ''}` }),
-        h('div', { class: 'row' }, btn('Jetzt online speichern', cloudSave), btn('Meine Projekte …', async () => { try { list = await cloudList(); } catch (e) { toast(e.message); } vw.update(); }, 'ghost'),
+        h('div', { class: 'row' }, btn('Jetzt online speichern', cloudSave), btn('Als neues Projekt online …', async () => { if (await newProject(true)) cloudSave(); }, 'ghost'), btn('Meine Projekte …', async () => { try { list = await cloudList(); } catch (e) { toast(e.message); } vw.update(); }, 'ghost'),
           h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: C.auto ? 'checked' : null, onchange: e => setAuto(e.target.checked) }), ' automatisch online speichern'), btn('Abmelden', () => { signOut(); list = null; }, 'ghost')));
       if (list) el.append(list.length ? h('table', { class: 'tbl compact' }, h('tbody', {}, ...list.map(x => h('tr', { class: x.id === S.p.id ? 'on' : '' }, h('td', { text: x.name }), h('td', { text: new Date(x.updated_at).toLocaleString('de-DE') }),
         h('td', {}, btn('Öffnen', async () => { try { await cloudLoad(x.id); } catch (e) { toast(e.message); } }, 'ghost'), x.id !== S.p.id ? btn('Löschen', async () => { if (confirm(`Projekt „${x.name}“ online löschen?`)) { await cloudDelete(x.id); list = await cloudList(); vw.update(); } }, 'ghost danger') : null))))) : h('p', { class: 'muted', text: 'Noch keine Projekte online.' }));

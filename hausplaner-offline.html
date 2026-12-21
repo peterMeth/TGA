@@ -1966,7 +1966,8 @@ __m['js/core/datei.js'] = (() => {
 // Mit Chrome/Edge bleibt die Datei verknüpft und wird bei jeder Änderung automatisch gespeichert.
 const {S, on, emit, setProject, toast, scheduleSave} = __m['js/core/store.js'];
 const {getLayout, applyLayout} = __m['js/core/wm.js'];
-const {debounce} = __m['js/core/util.js'];
+const {debounce, uid, clone, today} = __m['js/core/util.js'];
+const {dialog} = __m['js/core/dialog.js'];
 
 const FORMAT = 'hausplaner-projekt';
 const F = { handle: null, name: '', auto: true, dirty: false, last: null };
@@ -2026,7 +2027,25 @@ const changed = () => { F.dirty = true; autoWrite(); };
 on(what => { if (what === 'sel' || what === 'save' || what === 'plan') return; changed(); });
 window.addEventListener('hp:layout', changed);
 
-return { F, FORMAT, download, fileText, openFile, openProjectData, projectFile, saveAs, saveFile };
+// Neues Projekt: leer (Geschosse, Katalog, Typen und Einstellungen werden übernommen) oder als Kopie des aktuellen
+async function newProject(copy = false) {
+  const r = await dialog(copy ? 'Kopie als neues Projekt' : 'Neues Projekt', [{ k: 'name', label: 'Projektname', value: copy ? (S.p.name || 'Projekt') + ' (Kopie)' : '' }], { ok: 'Anlegen', note: copy ? 'Das aktuelle Projekt bleibt unverändert erhalten.' : 'Geschosse, Materialkatalog, Ressourcen, Wand- und Bauteiltypen werden übernommen, Zeichnung und Aufgaben sind leer.' });
+  if (!r || !r.name.trim()) return false;
+  let p;
+  if (copy) p = clone(S.p);
+  else {
+    const o = S.p;
+    p = { version: o.version, meta: { start: today() }, floors: clone(o.floors).map(f => ({ ...f, underlay: { src: '', x: 0, y: 0, w: 20, h: 20, opacity: 0.5, visible: false } })),
+      catalog: clone(o.catalog || []), resources: clone(o.resources || []), wallTypes: clone(o.wallTypes || []), customSymbols: clone(o.customSymbols || []), customLines: clone(o.customLines || []), heat: clone(o.heat || {}),
+      rooms: [], walls: [], stairs: [], items: [], lines: [], heats: [], bom: [], tasks: [], taskForLayer: {} };
+  }
+  p.id = uid('p'); p.name = r.name.trim();
+  setProject(p); F.handle = null; F.name = ''; F.dirty = true; scheduleSave(); emit('save');
+  toast('Neues Projekt angelegt: ' + p.name);
+  return true;
+}
+
+return { F, FORMAT, download, fileText, newProject, openFile, openProjectData, projectFile, saveAs, saveFile };
 })();
 // ===== js/core/cloud.js =====
 __m['js/core/cloud.js'] = (() => {
@@ -2684,12 +2703,16 @@ const {LAYERS, layer, SYMBOLS, symbol, LINE_TYPES, CATEGORIES, STATUS, BOM_STATU
 const {openPanel, panelsOf, focusPanel, instance} = __m['js/core/wm.js'];
 const {view, inp, numIn, selIn, layerOpts, roomName, lchip, btn, openRoom, showInPlan, copy, kpi} = __m['js/views/common.js'];
 const {buildSample} = __m['js/data/beispiel.js'];
-const {F, saveAs, saveFile, openFile, openProjectData, fileText, download} = __m['js/core/datei.js'];
+const {F, saveAs, saveFile, openFile, openProjectData, fileText, download, newProject} = __m['js/core/datei.js'];
 const {C, configure, signIn, signUp, signOut, loggedIn, cloudSave, cloudList, cloudLoad, cloudDelete, setAuto} = __m['js/core/cloud.js'];
 
 function createData(root) {
   let list = null, pw = '';
   const vw = view(root, el => {
+    // ---------- Projekt ----------
+    el.append(h('h3', { text: 'Projekt: ' + (S.p.name || '') }), h('div', { class: 'row' },
+      btn('Neues Projekt …', async () => { if (await newProject(false) && loggedIn()) cloudSave(); }),
+      btn('Kopie als neues Projekt …', async () => { if (await newProject(true) && loggedIn()) cloudSave(); }, 'ghost')));
     // ---------- Projektdatei ----------
     const fsa = typeof window.showSaveFilePicker === 'function';
     el.append(h('h3', { text: 'Projektdatei (JSON)' }),
@@ -2711,7 +2734,7 @@ function createData(root) {
         h('div', { class: 'row' }, btn('Anmelden', async () => { if (await signIn(em.value.trim(), pwi.value)) { pw = ''; toast('Bei Supabase angemeldet'); } }), btn('Konto anlegen', async () => { await signUp(em.value.trim(), pwi.value); }, 'ghost')));
     } else {
       el.append(h('p', { text: `Angemeldet als ${C.session.user || C.email}. Status: ${C.state}${C.lastSync ? ' (' + C.lastSync.toLocaleTimeString('de-DE') + ')' : ''}` }),
-        h('div', { class: 'row' }, btn('Jetzt online speichern', cloudSave), btn('Meine Projekte …', async () => { try { list = await cloudList(); } catch (e) { toast(e.message); } vw.update(); }, 'ghost'),
+        h('div', { class: 'row' }, btn('Jetzt online speichern', cloudSave), btn('Als neues Projekt online …', async () => { if (await newProject(true)) cloudSave(); }, 'ghost'), btn('Meine Projekte …', async () => { try { list = await cloudList(); } catch (e) { toast(e.message); } vw.update(); }, 'ghost'),
           h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: C.auto ? 'checked' : null, onchange: e => setAuto(e.target.checked) }), ' automatisch online speichern'), btn('Abmelden', () => { signOut(); list = null; }, 'ghost')));
       if (list) el.append(list.length ? h('table', { class: 'tbl compact' }, h('tbody', {}, ...list.map(x => h('tr', { class: x.id === S.p.id ? 'on' : '' }, h('td', { text: x.name }), h('td', { text: new Date(x.updated_at).toLocaleString('de-DE') }),
         h('td', {}, btn('Öffnen', async () => { try { await cloudLoad(x.id); } catch (e) { toast(e.message); } }, 'ghost'), x.id !== S.p.id ? btn('Löschen', async () => { if (confirm(`Projekt „${x.name}“ online löschen?`)) { await cloudDelete(x.id); list = await cloudList(); vw.update(); } }, 'ghost danger') : null))))) : h('p', { class: 'muted', text: 'Noch keine Projekte online.' }));
