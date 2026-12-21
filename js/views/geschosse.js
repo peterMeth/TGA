@@ -3,6 +3,7 @@ import { h, esc, num, eur, parseNum, uid, fmtDate, today, addDays, dayDiff, pars
 import { S, on, commit, select, find, floor, roomGeoArea, roomPartsArea, roomCountArea, areaTotals, drawingRows, manualRows, allBomRows, schedule, taskCosts, costSummary, toast, saveNow, setProject, localLoad, manualRowQty } from '../core/store.js';
 import { LAYERS, layer, SYMBOLS, symbol, LINE_TYPES, CATEGORIES, STATUS, BOM_STATUS } from '../data/stammdaten.js';
 import { openPanel, panelsOf, focusPanel, instance } from '../core/wm.js';
+import { deleteFloor, deleteWallType, deleteLineType, deleteSymbol, wallTypeDialog, lineTypeDialog, symbolDialog } from '../core/typen.js';
 import { view, inp, numIn, selIn, layerOpts, roomName, lchip, btn, openRoom, showInPlan, copy, kpi } from './common.js';
 
 
@@ -23,10 +24,11 @@ export function createFloors(root) {
       },
         h('td', { class: 'nowrap' }, h('span', { class: 'grip', title: 'Ziehen zum Umsortieren', text: '⠿' }), h('button', { class: 'ib', 'aria-label': 'nach oben', disabled: i ? null : 'disabled', onclick: () => move(i, i - 1), text: '↑' }), h('button', { class: 'ib', 'aria-label': 'nach unten', disabled: i < S.p.floors.length - 1 ? null : 'disabled', onclick: () => move(i, i + 1), text: '↓' })),
         h('td', { text: f.id }), h('td', {}, inp(f.name, v => commit('Geschoss', () => f.name = v))), h('td', {}, numIn(f.level, v => commit('Niveau', () => f.level = v || 0), { w: '5em' })), h('td', {}, numIn(f.height, v => commit('Höhe', () => f.height = v || 2.5), { w: '5em' })),
-        h('td', { class: 'r', text: S.p.rooms.filter(r => r.floor === f.id).length }));
+        h('td', { class: 'r', text: S.p.rooms.filter(r => r.floor === f.id).length }),
+        h('td', {}, h('button', { class: 'ib', title: 'Geschoss löschen', 'aria-label': 'Geschoss ' + f.name + ' löschen', disabled: S.p.floors.length > 1 ? null : 'disabled', onclick: () => deleteFloor(f), text: '×' })));
       return tr;
     });
-    el.append(h('div', { class: 'scroll' }, h('table', { class: 'tbl stack' }, h('thead', {}, h('tr', {}, ...['', 'Kürzel', 'Name', 'Niveau FFB (m)', 'Geschosshöhe (m)', 'Räume'].map(x => h('th', { text: x })))), h('tbody', {}, ...rows))));
+    el.append(h('div', { class: 'scroll' }, h('table', { class: 'tbl stack' }, h('thead', {}, h('tr', {}, ...['', 'Kürzel', 'Name', 'Niveau FFB (m)', 'Geschosshöhe (m)', 'Räume', ''].map(x => h('th', { text: x })))), h('tbody', {}, ...rows))));
     el.append(h('div', { class: 'row' }, btn('+ Geschoss', () => { const id = 'OG' + (S.p.floors.filter(f => f.id.startsWith('OG')).length + 1); commit('Geschoss', P => P.floors.push({ id, name: 'Obergeschoss', level: (P.floors.at(-1)?.level || 0) + 2.8, height: 2.5, underlay: { src: '', x: 0, y: 0, w: 20, h: 20, opacity: 0.5, visible: false } })); })));
 
     // Planvorlagen (Ebene „Planvorlage“ im Grundriss)
@@ -45,6 +47,20 @@ export function createFloors(root) {
           h('td', {}, h('input', { type: 'checkbox', 'aria-label': 'Vorlage sichtbar', checked: u.visible !== false ? 'checked' : null, onchange: e => commit('Vorlage', () => u.visible = e.target.checked) })));
       })))));
 
+    // Bauteil-Typen verwalten
+    el.append(h('h3', { text: 'Bauteil-Typen' }), h('p', { class: 'muted', text: 'Eigene Typen bearbeiten oder löschen. Beim Löschen eines verwendeten Typs wählst du einen Ersatz. Mitgelieferte Leitungs- und Symboltypen sind fest; „weitere …“ in den Auswahllisten legt neue an.' }));
+    const tbl = (head, rows) => h('div', { class: 'scroll' }, h('table', { class: 'tbl compact' }, h('thead', {}, h('tr', {}, ...head.map(x => h('th', { text: x })))), h('tbody', {}, ...rows)));
+    const acts = (edit, del) => h('td', { class: 'nowrap' }, btn('Bearbeiten', edit, 'ghost'), ' ', btn('Löschen', del, 'ghost danger'));
+    el.append(h('h4', { text: 'Wandtypen' }), tbl(['', 'Bezeichnung', 'Dicke (m)', 'U (W/m²K)', 'Wände', ''], S.p.wallTypes.map(t => h('tr', {},
+      h('td', {}, h('span', { class: 'lchip', style: { background: t.color } })), h('td', { text: t.name }), h('td', { class: 'r', text: num(t.t, 3) }), h('td', { class: 'r', text: num(t.u) }), h('td', { class: 'r', text: S.p.walls.filter(w => w.type === t.id).length }),
+      acts(() => wallTypeDialog(t), () => deleteWallType(t))))),
+      h('div', { class: 'row' }, btn('+ Wandtyp', () => wallTypeDialog(), 'ghost')));
+    el.append(h('h4', { text: 'Eigene Leitungstypen' }), S.p.customLines.length ? tbl(['Ebene', 'Bezeichnung', 'Material', 'Verwendet', ''], S.p.customLines.map(t => h('tr', {},
+      h('td', {}, lchip(t.layer), ' ', layer(t.layer).short), h('td', { text: t.name }), h('td', { text: t.material || '–' }), h('td', { class: 'r', text: S.p.lines.filter(l => l.type === t.id).length + (S.p.heats || []).filter(z => z.pipe === t.id).length }),
+      acts(() => lineTypeDialog(t.layer, t), () => deleteLineType(t))))) : h('p', { class: 'muted', text: 'Keine eigenen Leitungstypen.' }));
+    el.append(h('h4', { text: 'Eigene Symbole' }), S.p.customSymbols.length ? tbl(['Ebene', 'Bezeichnung', 'Kürzel', 'Gesetzt', ''], S.p.customSymbols.map(t => h('tr', {},
+      h('td', {}, lchip(t.layer), ' ', layer(t.layer).short), h('td', { text: t.name }), h('td', { text: t.glyph }), h('td', { class: 'r', text: S.p.items.filter(i => i.type === t.id).length }),
+      acts(() => symbolDialog(t.layer, t), () => deleteSymbol(t))))) : h('p', { class: 'muted', text: 'Keine eigenen Symbole.' }));
     el.append(h('h3', { text: 'Projekt' }), h('div', { class: 'grid2' }, ...[['name', 'Projektname', S.p], ['address', 'Adresse', S.p.meta], ['client', 'Bauherr', S.p.meta], ['architect', 'Planer', S.p.meta], ['planNo', 'Plan-Nr.', S.p.meta]].map(([k, l, o]) => h('label', { class: 'f' }, h('span', { text: l }), inp(o[k], v => commit(l, () => o[k] = v))))),
       h('p', { class: 'muted', text: S.p.meta.note || '' }));
   });
