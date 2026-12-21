@@ -1,8 +1,8 @@
 // Eigene Bauteil-Typen („weitere …“): Leitungen/Kabel, Symbole, Wandtypen, sowie Beschriftungs-Dialog
 import { uid, num } from './util.js';
-import { S, commit, toast, wallType, roomGeoArea, floor } from './store.js';
+import { S, commit, toast, wallType, roomGeoArea, floor, find, select } from './store.js';
 import { dialog } from './dialog.js';
-import { LAYERS, layer, lineType, MATERIALS, CABLE_LAYERS, symbol } from '../data/stammdaten.js';
+import { LAYERS, layer, lineType, MATERIALS, CABLE_LAYERS, symbol, lineTypesFor as lineTypesForLayer, symbolsFor as allSymbolsForLayer } from '../data/stammdaten.js';
 
 export const NEW = '__neu'; // Wert der Option „weitere …“ in Auswahllisten
 
@@ -109,3 +109,49 @@ export async function labelDialog(kind, ob) {
   });
 }
 export { wallType, lineType };
+
+// ---------- Löschen (mit Ersatz für alle Elemente, die den Typ verwenden) ----------
+export async function deleteWallType(t) {
+  if (S.p.wallTypes.length < 2) { toast('Der letzte Wandtyp kann nicht gelöscht werden'); return false; }
+  const n = S.p.walls.filter(w => w.type === t.id).length;
+  const others = S.p.wallTypes.filter(x => x !== t);
+  const r = await dialog('Wandtyp „' + t.name + '“ löschen', n ? [{ k: 'to', label: `${n} Wände bekommen den Typ`, type: 'select', opts: others.map(x => [x.id, x.name]), value: others[0].id }] : [], { ok: 'Löschen', note: n ? '' : 'Der Typ wird von keiner Wand verwendet.' });
+  if (!r) return false;
+  commit('Wandtyp löschen', P => { for (const w of P.walls) if (w.type === t.id) w.type = r.to; P.wallTypes = P.wallTypes.filter(x => x.id !== t.id); });
+  return true;
+}
+export async function deleteLineType(t) {
+  const users = S.p.lines.filter(l => l.type === t.id), heats = (S.p.heats || []).filter(z => z.pipe === t.id);
+  const others = lineTypesForLayer(t.layer).filter(x => x.id !== t.id);
+  const n = users.length + heats.length;
+  if (n && !others.length) { toast('Wird noch verwendet und es gibt keinen anderen Leitungstyp dieser Ebene'); return false; }
+  const r = await dialog('Leitungstyp „' + t.name + '“ löschen', n ? [{ k: 'to', label: `${n} Leitungen/Flächen bekommen den Typ`, type: 'select', opts: others.map(x => [x.id, x.name]), value: others[0].id }] : [], { ok: 'Löschen', note: n ? '' : 'Der Typ wird nicht verwendet.' });
+  if (!r) return false;
+  commit('Leitungstyp löschen', P => { for (const l of P.lines) if (l.type === t.id) l.type = r.to; for (const z of P.heats || []) if (z.pipe === t.id) z.pipe = r.to; P.customLines = P.customLines.filter(x => x.id !== t.id); for (const c of P.catalog) if (c.line === t.id) delete c.line; });
+  return true;
+}
+export async function deleteSymbol(t) {
+  const n = S.p.items.filter(i => i.type === t.id).length;
+  const others = allSymbolsForLayer(t.layer).filter(x => x.id !== t.id);
+  const r = await dialog('Symbol „' + t.name + '“ löschen', n ? [{ k: 'to', label: `${n} gesetzte Symbole`, type: 'select', opts: [['__del', 'mit löschen'], ...others.map(x => [x.id, 'ersetzen durch ' + x.name])], value: others[0]?.id || '__del' }] : [], { ok: 'Löschen', note: n ? '' : 'Das Symbol ist im Plan nicht gesetzt.' });
+  if (!r) return false;
+  commit('Symbol löschen', P => { if (r.to === '__del') P.items = P.items.filter(i => i.type !== t.id); else for (const i of P.items) if (i.type === t.id) i.type = r.to; P.customSymbols = P.customSymbols.filter(x => x.id !== t.id); for (const c of P.catalog) if (c.symbol === t.id) delete c.symbol; });
+  return true;
+}
+const KINDS = ['rooms', 'walls', 'stairs', 'items', 'lines', 'heats'];
+export async function deleteFloor(f) {
+  if (S.p.floors.length < 2) { toast('Das letzte Geschoss kann nicht gelöscht werden'); return false; }
+  const n = KINDS.reduce((s, k) => s + (S.p[k] || []).filter(o => o.floor === f.id).length, 0);
+  const r = await dialog('Geschoss „' + f.name + '“ löschen', [], { ok: 'Löschen', note: n ? `Dabei werden auch ${n} Elemente dieses Geschosses gelöscht (Räume, Wände, Treppen, Symbole, Leitungen, Heizflächen). Rückgängig mit Strg+Z.` : 'Das Geschoss ist leer.' });
+  if (!r) return false;
+  commit('Geschoss löschen', P => {
+    const gone = new Set(P.rooms.filter(x => x.floor === f.id).map(x => x.id));
+    for (const k of KINDS) P[k] = (P[k] || []).filter(o => o.floor !== f.id);
+    for (const t of P.tasks) t.rooms = (t.rooms || []).filter(id => !gone.has(id));
+    for (const b of P.bom) b.rooms = (b.rooms || []).filter(id => !gone.has(id));
+    for (const s of P.stairs) if (s.toFloor === f.id) s.toFloor = null;
+    P.floors = P.floors.filter(x => x.id !== f.id);
+  });
+  if (S.sel && !find(S.sel.kind, S.sel.id)) select(null);
+  return true;
+}

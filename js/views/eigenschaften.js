@@ -4,7 +4,7 @@ import { S, on, commit, select, find, floor, roomGeoArea, roomPartsArea, roomCou
 import { LAYERS, layer, symbol, symbolsFor, lineTypesFor, lineType, CATEGORIES, CABLE_LAYERS } from '../data/stammdaten.js';
 import { wallType, wallThick } from '../core/store.js';
 import { fbhStats, FBH_PATTERNS, FBH_SPACINGS } from '../calc/fbh.js';
-import { NEW, lineTypeDialog, symbolDialog, wallTypeDialog, labelDialog } from '../core/typen.js';
+import { NEW, lineTypeDialog, symbolDialog, wallTypeDialog, labelDialog, deleteWallType } from '../core/typen.js';
 import { openPanel, panelsOf, focusPanel, instance } from '../core/wm.js';
 import { view, inp, numIn, selIn, layerOpts, roomName, lchip, btn, openRoom, showInPlan, copy, kpi } from './common.js';
 import { newTask } from './aufgaben.js';
@@ -117,7 +117,7 @@ export function createProps(root) {
       el.append(h('div', { class: 'row' },
         btn('Typ allen Wänden im Geschoss zuweisen', () => { if (confirm(`Allen Wänden im ${floor(ob.floor)?.name || ob.floor} den Typ „${T.name}“ zuweisen?`)) commit('Typ zuweisen', P => { for (const w of P.walls) if (w.floor === ob.floor) w.type = T.id; }); }, 'ghost'),
         btn('… allen Wänden', () => { if (confirm(`Allen ${S.p.walls.length} Wänden den Typ „${T.name}“ zuweisen?`)) commit('Typ zuweisen', P => { for (const w of P.walls) w.type = T.id; }); }, 'ghost'),
-        btn('Wandtyp bearbeiten …', () => wallTypeDialog(T), 'ghost')));
+        btn('Wandtyp bearbeiten …', () => wallTypeDialog(T), 'ghost'), btn('Wandtyp löschen …', () => deleteWallType(T), 'ghost danger')));
     }
   });
 }
