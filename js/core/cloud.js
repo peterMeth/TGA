@@ -48,17 +48,17 @@ export async function cloudSave() {
   if (!loggedIn()) return false;
   set('speichert online …');
   try {
-    await call('/rest/v1/projects?on_conflict=id', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { id: S.p.id, name: S.p.name || 'Projekt', data: projectFile() } });
+    await call('/rest/v1/hausplaner_projects?on_conflict=id', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { id: S.p.id, name: S.p.name || 'Projekt', data: projectFile() } });
     C.lastSync = new Date(); set('online gespeichert'); return true;
   } catch (e) { set('Fehler', e.message); return false; }
 }
-export async function cloudList() { return call('/rest/v1/projects?select=id,name,updated_at&order=updated_at.desc'); }
+export async function cloudList() { return call('/rest/v1/hausplaner_projects?select=id,name,updated_at&order=updated_at.desc'); }
 export async function cloudLoad(id) {
-  const r = await call('/rest/v1/projects?select=data&id=eq.' + encodeURIComponent(id));
+  const r = await call('/rest/v1/hausplaner_projects?select=data&id=eq.' + encodeURIComponent(id));
   if (!r?.[0]) throw new Error('Projekt nicht gefunden');
   openProjectData(r[0].data, ''); C.lastSync = new Date(); set('online geladen');
 }
-export async function cloudDelete(id) { await call('/rest/v1/projects?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }); }
+export async function cloudDelete(id) { await call('/rest/v1/hausplaner_projects?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }); }
 
 // Automatisch online sichern, wenn angemeldet
 const autoSave = debounce(() => { if (C.auto && loggedIn()) cloudSave(); }, 4000);

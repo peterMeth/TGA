@@ -21,7 +21,7 @@ export function createData(root) {
 
     // ---------- Supabase ----------
     el.append(h('h3', { text: 'Online-Speicher (Supabase)' }));
-    el.append(h('p', { class: 'muted', text: 'Einmalig: in Supabase ein Projekt anlegen, im SQL-Editor die Datei supabase/schema.sql ausführen, dann hier Projekt-URL und „anon public“-Schlüssel eintragen (Settings → API). Den „service_role“-Schlüssel nie eintragen. Danach mit E-Mail und Passwort anmelden; jeder sieht nur seine eigenen Projekte.' }));
+    el.append(h('p', { class: 'muted', text: 'Einmalig: in Supabase ein Projekt anlegen, im SQL-Editor die Datei supabase/schema.sql ausführen, dann hier Projekt-URL und Publishable-Schlüssel (sb_publishable_…) eintragen (Project Settings → API Keys). Den „service_role“-Schlüssel nie eintragen. Danach mit E-Mail und Passwort anmelden; jeder sieht nur seine eigenen Projekte.' }));
     el.append(h('div', { class: 'grid2' },
       h('label', { class: 'f' }, h('span', { text: 'Projekt-URL' }), inp(C.url, v => configure(v, C.key), { ph: 'https://xxxx.supabase.co' })),
       h('label', { class: 'f' }, h('span', { text: 'anon public key' }), inp(C.key, v => configure(C.url, v), { ph: 'eyJ…' }))));

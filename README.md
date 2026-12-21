@@ -9,7 +9,7 @@ Hausplanung im Browser: Grundriss über mehrere Geschosse mit Treppen und Niveau
 
 ## Speichern
 - **Projektdatei (JSON):** „Speichern“ oben rechts bzw. Strg+S. Die Datei enthält Projekt und Ansicht (Fensteraufteilung, Plan-Ausschnitte, Ebenen). In Chrome/Edge bleibt die Datei verknüpft und wird automatisch aktualisiert.
-- **Supabase (online):** einmalig `supabase/schema.sql` im SQL-Editor des Supabase-Projekts ausführen, dann unter „Daten & Export“ Projekt-URL und anon-Schlüssel eintragen und mit E-Mail/Passwort anmelden. Jeder Nutzer sieht nur seine eigenen Projekte (Row Level Security).
+- **Supabase (online):** einmalig `supabase/schema.sql` im SQL-Editor des Supabase-Projekts ausführen, dann unter „Daten & Export“ Projekt-URL und Publishable-Schlüssel eintragen und mit E-Mail/Passwort anmelden. Jeder Nutzer sieht nur seine eigenen Projekte (Row Level Security).
 - **GitHub Pages:** Der Ordner kann unverändert als statische Seite veröffentlicht werden (`index.html` im Wurzelverzeichnis).
 
 ## Ordnerstruktur
