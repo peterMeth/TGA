@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hausplaner</title>
+<meta name="claude:search" content="Web-App zur Hausplanung mit 2D-Grundriss über mehrere Geschosse, Treppen und Niveaus sowie Ebenen für Strom, Wasser, Heizung und weitere Gewerke. Man zeichnet Räume, setzt Installationssymbole, berechnet Wohnflächen nach WoFlV, führt eine mit der Zeichnung gekoppelte Stückliste und plant Aufgaben, Ressourcen, Termine und Kosten. Fenster sind lückenlos aneinander angedockt, mit verschiebbaren Trennbalken und Tabs, wie in einer CAD- oder Projektmanagement-Software.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <button id="menu" class="ib only-narrow" aria-label="Gliederung ein-/ausblenden"><svg viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.8"/></svg></button>
+  <div class="brand"><b>Hausplaner</b><span id="ptitle">lädt …</span></div>
+  <div class="tact">
+    <button id="undo" class="ib" title="Rückgängig (Strg+Z)" aria-label="Rückgängig"><svg viewBox="0 0 16 16"><path d="M5 3L1 7l4 4M1 7h9a4 4 0 0 1 0 8H7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+    <button id="redo" class="ib" title="Wiederholen (Strg+Y)" aria-label="Wiederholen"><svg viewBox="0 0 16 16"><path d="M11 3l4 4-4 4M15 7H6a4 4 0 0 0 0 8h3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+    <button id="fopen" class="btn ghost" title="Projektdatei (JSON) öffnen">Öffnen</button>
+    <button id="fsave" class="btn ghost" title="In Projektdatei (JSON) speichern – Strg+S">Speichern</button>
+    <select id="lay" aria-label="Fenster anordnen"><option value="">Fenster …</option><option value="tile">Raster (alle Fenster)</option><option value="tabs">Alle als Tabs</option><option value="split">Jeder Tab ein eigenes Feld</option><option value="reset">Standard-Anordnung</option></select>
+    <span id="save" class="save" role="status">lokal</span>
+  </div>
+</header>
+<div class="main">
+  <nav id="nav" aria-label="Gliederung"></nav>
+  <div id="ws" class="ws"><div id="boot" class="boot">Hausplaner wird geladen …</div></div>
+</div>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0]?.cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
