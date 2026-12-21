@@ -3,7 +3,7 @@ import { uid, labelPoint, bbox } from '../core/util.js';
 import { SYMBOLS } from './stammdaten.js';
 
 // Beispielpreise (Richtwerte, brutto), zum Anpassen
-function catalog() {
+export function catalog() {
   const c = (id, name, layer, unit, price, link = {}) => ({ id, name, layer, unit, price, supplier: '', ...link });
   return [
     c('k_sd', 'Schuko-Steckdose UP inkl. Rahmen', 'strom', 'Stk', 14.9, { symbol: 'steckdose' }),
@@ -55,7 +55,7 @@ function catalog() {
   ];
 }
 
-function resources() {
+export function resources() {
   return [
     { id: 'res_e', name: 'Elektrofachbetrieb', kind: 'Firma', rate: 68, contact: '' },
     { id: 'res_s', name: 'Sanitär / Heizung (SHK)', kind: 'Firma', rate: 72, contact: '' },

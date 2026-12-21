@@ -403,9 +403,9 @@ const symbol = id => allSymbols().find(s => s.id === id) || { id, layer: 'arch',
 const LINE_TYPES = {
   strom: [{ id: 'nym3', name: 'NYM-J 3×1,5', material: 'Kupfer', cores: 3, cs: 1.5, da: 9 }, { id: 'nym32', name: 'NYM-J 3×2,5', material: 'Kupfer', cores: 3, cs: 2.5, da: 10 }, { id: 'nym5', name: 'NYM-J 5×2,5', material: 'Kupfer', cores: 5, cs: 2.5, da: 12 }],
   daten: [{ id: 'cat7', name: 'Cat.7 Verlegekabel', material: 'Kupfer', cores: 8, cs: 0.25, da: 8 }],
-  wasser: [{ id: 'mv16', name: 'Mehrschichtverbundrohr 16 mm', material: 'Mehrschichtverbund (PE-RT/Al/PE-RT)', di: 12, da: 16, ins: 9 }, { id: 'mv20', name: 'Mehrschichtverbundrohr 20 mm', material: 'Mehrschichtverbund (PE-RT/Al/PE-RT)', di: 16, da: 20, ins: 9 }],
+  wasser: [{ id: 'mv16', name: 'Mehrschichtverbundrohr 16 mm', material: 'Mehrschichtverbund (PE-RT/Al/PE-RT)', di: 12, da: 16, ins: 9 }, { id: 'mv20', name: 'Mehrschichtverbundrohr 20 mm', material: 'Mehrschichtverbund (PE-RT/Al/PE-RT)', di: 16, da: 20, ins: 9 }, { id: 'mv26', name: 'Mehrschichtverbundrohr 26 mm', material: 'Mehrschichtverbund (PE-RT/Al/PE-RT)', di: 20, da: 26, ins: 13 }],
   abwasser: [{ id: 'ht50', name: 'HT-Rohr DN 50', material: 'PP (HT)', di: 46.4, da: 50, ins: 0 }, { id: 'ht110', name: 'HT-Rohr DN 110', material: 'PP (HT)', di: 103.6, da: 110, ins: 0 }],
-  heizung: [{ id: 'hz16', name: 'Heizungsrohr 16 mm (VL/RL)', material: 'Mehrschichtverbund', di: 12, da: 16, ins: 13 }, { id: 'hz20', name: 'Heizungsrohr 20 mm (VL/RL)', material: 'Mehrschichtverbund', di: 16, da: 20, ins: 13 }, { id: 'cu22', name: 'Kupferrohr 22×1', material: 'Kupfer', di: 20, da: 22, ins: 20 }, { id: 'fbhrohr', name: 'FBH-Rohr 16×2', material: 'PE-Xa', di: 12, da: 16, ins: 0 }],
+  heizung: [{ id: 'hz16', name: 'Heizungsrohr 16 mm (VL/RL)', material: 'Mehrschichtverbund', di: 12, da: 16, ins: 13 }, { id: 'hz20', name: 'Heizungsrohr 20 mm (VL/RL)', material: 'Mehrschichtverbund', di: 16, da: 20, ins: 13 }, { id: 'hz26', name: 'Heizungsrohr 26 mm (VL/RL)', material: 'Mehrschichtverbund', di: 20, da: 26, ins: 20 }, { id: 'cu22', name: 'Kupferrohr 22×1', material: 'Kupfer', di: 20, da: 22, ins: 20 }, { id: 'fbhrohr', name: 'FBH-Rohr 16×2', material: 'PE-Xa', di: 12, da: 16, ins: 0 }],
   lueftung: [{ id: 'kanal', name: 'Lüftungskanal DN 75', material: 'PE (flexibel)', di: 63, da: 75, ins: 0 }],
   arch: [], ausbau: [],
 };
@@ -891,7 +891,223 @@ async function buildSample() {
   };
 }
 
-return { buildSample };
+return { buildSample, catalog, resources };
+})();
+// ===== js/data/musterhaus.js =====
+__m['js/data/musterhaus.js'] = (() => {
+// Musterhaus (Standard beim ersten Start): frei erfundenes, typisches Einfamilienhaus-Neubau,
+// zwei Vollgeschosse, ca. 10 × 9 m Außenmaß, Wärmepumpe mit Fußbodenheizung.
+// Kennwerte angelehnt an übliche Lehr-/Normbeispiele (DIN EN 12831 Beiblatt 1, GEG-Referenzgebäude):
+// θe −12 °C, Wohnräume 20 °C, Bäder 24 °C; U-Werte Außenwand 0,24, Dach 0,20, Bodenplatte 0,30, Fenster 1,1, Haustür 1,3 W/m²K.
+const {uid} = __m['js/core/util.js'];
+const {symbol} = __m['js/data/stammdaten.js'];
+const {catalog, resources} = __m['js/data/beispiel.js'];
+
+const R = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+const r3 = n => +n.toFixed(3);
+const AW = 0.365, A = AW, X1 = 10 - AW, Y1 = 9 - AW; // Innenkanten Außenwand (Außenmaß 10,00 × 9,00 m)
+
+function room(id, nr, name, floor, poly, extra = {}) {
+  return { id, nr, name, floor, poly: poly.map(p => p.map(r3)), category: 'wohn', unit: '', factor: 1, parts: [], level: 0, note: '', height: null, ...extra };
+}
+// Teilfläche aus Rechteck-Maßen (wie in einer Wohnflächenberechnung)
+const part = (w, l, f = 1) => ({ label: 'Teil 1', expr: (f !== 1 ? f + '*' : '') + `${r3(w)}*${r3(l)}` });
+
+function rooms() {
+  const E = [
+    room('m_e01', '0.01', 'Wohnen / Essen', 'EG', R(A, A, 5.8, 5.2)),
+    room('m_e02', '0.02', 'Küche', 'EG', R(5.915, A, X1, 3.6)),
+    room('m_e03', '0.03', 'Diele', 'EG', R(7.715, 3.715, X1, Y1)),
+    room('m_e04', '0.04', 'Arbeiten / Gast', 'EG', R(A, 5.315, 3.6, Y1)),
+    room('m_e05', '0.05', 'Duschbad', 'EG', R(3.715, 5.315, 5.8, Y1)),
+    room('m_e06', '0.06', 'HWR / Technik', 'EG', R(5.915, 3.715, 7.6, Y1)),
+    room('m_e07', '0.07', 'Terrasse', 'EG', R(0, 9.0, 5.8, 12.0), { factor: 0.25, note: 'Terrasse zu 1/4 angerechnet (WoFlV)' }),
+  ];
+  const O = [
+    room('m_o01', '1.01', 'Eltern', 'OG', R(A, A, 4.6, 4.2)),
+    room('m_o02', '1.02', 'Kind 1', 'OG', R(4.715, A, X1, 4.2)),
+    room('m_o03', '1.03', 'Kind 2', 'OG', R(A, 4.315, 3.6, Y1)),
+    room('m_o04', '1.04', 'Bad', 'OG', R(3.715, 5.4, 7.6, Y1)),
+    room('m_o05', '1.05', 'Flur', 'OG', [[3.715, 4.315], [X1, 4.315], [X1, Y1], [7.715, Y1], [7.715, 5.285], [3.715, 5.285]]),
+  ];
+  for (const r of [...E, ...O]) {
+    const xs = r.poly.map(p => p[0]), ys = r.poly.map(p => p[1]);
+    if (r.poly.length === 4) r.parts = [part(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), r.factor)];
+  }
+  O[4].parts = [{ label: 'Flur', expr: `${r3(X1 - 3.715)}*0.970` }, { label: 'Treppenauge', expr: `${r3(X1 - 7.715)}*${r3(Y1 - 5.285)}` }];
+  O[4].note = 'Treppenöffnung > 3 m² wäre nach WoFlV abzuziehen – hier als Übung belassen';
+  E[5].category = 'nutz';
+  E[5].parts = [];
+  return [...E, ...O];
+}
+
+function walls() {
+  const c = AW / 2, out = [[c, c], [10 - c, c], [10 - c, 9 - c], [c, 9 - c], [c, c]];
+  const w = [];
+  for (const f of ['EG', 'OG']) w.push({ id: uid('w'), floor: f, pts: out.map(p => p.map(r3)), type: 'wt_aw' });
+  // Innenwände (Mittellinien)
+  const iw = (f, pts, type = 'wt_iw') => w.push({ id: uid('w'), floor: f, pts, type });
+  iw('EG', [[5.8575, A], [5.8575, Y1]], 'wt_iwt');
+  iw('EG', [[A, 5.2575], [5.8575, 5.2575]]);
+  iw('EG', [[5.8575, 3.6575], [X1, 3.6575]]);
+  iw('EG', [[3.6575, 5.2575], [3.6575, Y1]]);
+  iw('EG', [[7.6575, 3.6575], [7.6575, Y1]]);
+  iw('OG', [[A, 4.2575], [X1, 4.2575]], 'wt_iwt');
+  iw('OG', [[4.6575, A], [4.6575, 4.2575]]);
+  iw('OG', [[3.6575, 4.2575], [3.6575, Y1]]);
+  iw('OG', [[3.6575, 5.3425], [7.6575, 5.3425], [7.6575, Y1]]);
+  return w;
+}
+
+function installs() {
+  const items = [], lines = [];
+  const it = (floor, type, x, y, rot = 0, params = {}, label = '') => {
+    const sy = symbol(type);
+    const o = { id: uid('i'), floor, layer: sy.layer, type, x: r3(x), y: r3(y), rot, room: null, label, params: { ...Object.fromEntries((sy.params || []).map(q => [q.k, q.def])), ...params } };
+    if (sy.layer !== 'arch') { o.z = sy.shape === 'lamp' ? 0 : 0.3; o.zRef = sy.shape === 'lamp' ? 'decke' : 'boden'; }
+    items.push(o); return o;
+  };
+  const ln = (floor, layer, type, pts) => { const l = { id: uid('l'), floor, layer, type, pts: pts.map(p => p.map(r3)), reserve: 0.1, z: 0, zRef: 'boden' }; lines.push(l); return l; };
+  const c = AW / 2;
+  // Fenster und Türen (auf der Mittellinie der Außenwand)
+  for (const f of ['EG', 'OG']) {
+    it(f, 'fenster', 2.0, c, 0, f === 'EG' ? { b: 2.01, h: 2.26 } : {}); it(f, 'fenster', 7.6, c, 0);
+    it(f, 'fenster', c, 2.6, 90); it(f, 'fenster', 2.0, 9 - c, 0); it(f, 'fenster', 4.8, 9 - c, 0, { b: 0.76, h: 1.01 });
+  }
+  it('EG', 'fenster', 3.6, c, 0, { b: 2.01, h: 2.26 }); it('EG', 'haustuer', 10 - c, 6.2, 90); it('EG', 'fenster', 10 - c, 1.9, 90);
+  it('OG', 'fenster', 10 - c, 2.0, 90); it('OG', 'fenster', 10 - c, 6.8, 90, { b: 0.76, h: 1.01 });
+  for (const [f, x, y, rot] of [['EG', 5.8575, 6.8, 90], ['EG', 7.6575, 4.6, 90], ['EG', 3.6575, 6.6, 90], ['EG', 6.8, 3.6575, 0], ['OG', 2.0, 4.2575, 0], ['OG', 8.6, 4.2575, 0], ['OG', 3.6575, 4.8, 90], ['OG', 6.2, 5.3425, 0]]) it(f, 'tuer', x, y, rot);
+
+  // Heizung: Luft/Wasser-Wärmepumpe im HWR, Pumpe, Puffer, FBH-Verteiler je Geschoss, Steigleitung im HWR
+  const we = it('EG', 'erzeuger', 6.4, 8.0, 0, { power: 7, vl: 35, rl: 28, eff: 4.2 }, 'Wärmepumpe');
+  const sp = it('EG', 'speicher', 7.0, 6.9, 0, { vol: 200 });
+  const pu = it('EG', 'pumpe', 6.4, 6.9, 0, { head: 6, flow: 1.2, power: 25 });
+  const ve = it('EG', 'fbh', 6.75, 4.0, 0, { circuits: 6 }, 'HKV EG');
+  const vo = it('OG', 'fbh', 8.2, 4.55, 0, { circuits: 6 }, 'HKV OG');
+  ln('EG', 'heizung', 'hz26', [[we.x, we.y], [6.4, 6.9]]);
+  ln('EG', 'heizung', 'hz26', [[6.4, 6.9], [sp.x, sp.y]]);
+  ln('EG', 'heizung', 'hz26', [[6.4, 6.9], [6.4, 4.0], [ve.x, ve.y]]);
+  ln('EG', 'heizung', 'hz26', [[6.4, 4.0], [7.4, 4.0], [7.4, 3.9]]);
+  ln('OG', 'heizung', 'hz26', [[7.4, 3.9], [7.4, 4.55], [vo.x, vo.y]]);
+  // Strom: Unterverteilung im HWR, Stromkreise exemplarisch
+  const uv = it('EG', 'uv', 7.25, 7.6, 90, {}, 'UV');
+  const sd = [it('EG', 'steckdose2', 0.6, 3.0, 90), it('EG', 'steckdose2', 5.5, 1.0, 90), it('EG', 'herd', 9.3, 1.2, 90), it('EG', 'steckdose2', 9.3, 2.8, 90), it('EG', 'leuchte', 3.0, 2.8), it('EG', 'leuchte', 7.8, 2.0)];
+  ln('EG', 'strom', 'nym3', [[uv.x, uv.y], [7.25, 4.4], [5.5, 4.4], [5.5, 1.0]]);
+  ln('EG', 'strom', 'nym3', [[5.5, 4.4], [0.6, 4.4], [0.6, 3.0]]);
+  ln('EG', 'strom', 'nym3', [[0.6, 4.4], [3.0, 4.4], [3.0, 2.8]]);
+  ln('EG', 'strom', 'nym5', [[7.25, 4.4], [7.25, 3.9], [9.3, 3.9], [9.3, 1.2]]);
+  ln('EG', 'strom', 'nym3', [[9.3, 3.9], [9.3, 2.8]]);
+  ln('EG', 'strom', 'nym3', [[7.25, 3.9], [7.8, 3.9], [7.8, 2.0]]);
+  for (const [f, x, y] of [['EG', 2.0, 7.2], ['OG', 2.4, 2.4], ['OG', 7.2, 2.4], ['OG', 2.0, 6.6], ['OG', 8.6, 6.0]]) it(f, 'rauchmelder', x, y);
+  void sd;
+  // Wasser: Hausanschluss im HWR, Bad EG und OG (Steigleitung), Küche
+  const ha = it('EG', 'hausanschluss', 6.2, 5.0, 0);
+  const wtE = it('EG', 'waschtisch', 4.4, 5.6, 0), wcE = it('EG', 'wc', 5.4, 5.7, 0), duE = it('EG', 'dusche', 4.3, 8.1, 0);
+  const spl = it('EG', 'spuele', 7.2, 0.7, 0);
+  ln('EG', 'wasser', 'mv26', [[ha.x, ha.y], [6.2, 5.6], [5.4, 5.6]]);
+  ln('EG', 'wasser', 'mv16', [[5.4, 5.6], [wcE.x, wcE.y]]);
+  ln('EG', 'wasser', 'mv16', [[5.4, 5.6], [wtE.x, wtE.y]]);
+  ln('EG', 'wasser', 'mv16', [[4.4, 5.6], [4.4, 8.1], [duE.x, duE.y]]);
+  ln('EG', 'wasser', 'mv16', [[ha.x, ha.y], [6.2, 3.3], [7.2, 3.3], [spl.x, spl.y]]);
+  ln('EG', 'wasser', 'mv26', [[6.2, 5.6], [6.9, 5.6], [6.9, 5.5]]);
+  const wtO = it('OG', 'waschtisch', 5.0, 5.75, 0), wcO = it('OG', 'wc', 6.2, 5.8, 0), wa = it('OG', 'wanne', 4.7, 8.15, 0), duO = it('OG', 'dusche', 6.9, 8.0, 0);
+  ln('OG', 'wasser', 'mv20', [[6.9, 5.5], [6.9, 5.75], [wcO.x, 5.75], [wtO.x, wtO.y], [4.0, 5.75]]);
+  ln('OG', 'wasser', 'mv16', [[6.2, 5.75], [wcO.x, wcO.y]]);
+  ln('OG', 'wasser', 'mv16', [[6.9, 5.75], [6.9, 8.0]]);
+  ln('OG', 'wasser', 'mv16', [[4.0, 5.75], [4.0, 8.15], [wa.x, wa.y]]);
+  void duO;
+  // Daten: Netzwerkverteiler im HWR, Dosen in Wohnen, Arbeiten, Kinderzimmern
+  const nv = it('EG', 'netzschrank', 7.3, 5.3, 90, {}, 'Router');
+  const l1 = it('EG', 'lan', 0.6, 1.2, 90), l2 = it('EG', 'lan', 0.6, 6.0, 90), tv = it('EG', 'tv', 5.5, 3.6, 90);
+  ln('EG', 'daten', 'cat7', [[nv.x, nv.y], [7.3, 4.8], [0.9, 4.8], [0.9, 1.2], [l1.x, l1.y]]);
+  ln('EG', 'daten', 'cat7', [[0.9, 4.8], [0.9, 6.0], [l2.x, l2.y]]);
+  ln('EG', 'daten', 'cat7', [[5.5, 4.8], [tv.x, tv.y]]);
+  ln('EG', 'daten', 'cat7', [[7.3, 4.8], [7.3, 4.1]]);
+  const l3 = it('OG', 'lan', 7.2, 0.6, 0), l4 = it('OG', 'lan', 0.6, 7.0, 90);
+  ln('OG', 'daten', 'cat7', [[7.3, 4.1], [7.3, 4.0], [7.2, 4.0], [l3.x, l3.y]]);
+  ln('OG', 'daten', 'cat7', [[7.2, 4.0], [0.9, 4.0], [0.9, 7.0], [l4.x, l4.y]]);
+  // Abwasser: Fallrohr im Bad, Grundleitung
+  const fr = it('EG', 'fallrohr', 5.6, 6.6, 0);
+  const ba = it('EG', 'bodenablauf', 4.3, 7.7, 0);
+  ln('EG', 'abwasser', 'ht110', [[fr.x, fr.y], [5.6, 7.7], [ba.x, ba.y]]);
+  // Lüftung: zentrales Gerät im HWR, Zuluft Wohn-/Schlafräume, Abluft Bad/Küche (exemplarisch EG)
+  const lg = it('EG', 'lueftungsgeraet', 6.8, 8.1, 0, { flow: 180, eff: 85 });
+  const z1 = it('EG', 'zuluft', 2.8, 1.5), z2 = it('EG', 'zuluft', 1.8, 7.0), a1 = it('EG', 'abluft', 8.5, 2.6), a2 = it('EG', 'abluft', 4.8, 7.0);
+  z1.params.flow = 60; z2.params.flow = 30; a1.params.flow = 45; a2.params.flow = 45;
+  ln('EG', 'lueftung', 'kanal', [[lg.x, lg.y], [6.8, 4.9], [2.8, 4.9], [2.8, 1.5]]);
+  ln('EG', 'lueftung', 'kanal', [[2.8, 4.9], [1.8, 4.9], [1.8, 7.0]]);
+  ln('EG', 'lueftung', 'kanal', [[6.8, 4.9], [6.8, 3.4], [8.5, 3.4], [8.5, 2.6]]);
+  ln('EG', 'lueftung', 'kanal', [[6.8, 7.0], [a2.x, a2.y]]);
+  return { items, lines, ve, vo };
+}
+
+function heats(rs, ve, vo) {
+  const out = [];
+  for (const r of rs) {
+    if (r.category !== 'wohn' || r.factor < 0.5) continue;
+    const man = r.floor === 'EG' ? ve : vo;
+    const xs = r.poly.map(p => p[0]), ys = r.poly.map(p => p[1]);
+    const cx = Math.min(Math.max(man.x, Math.min(...xs)), Math.max(...xs)), cy = Math.min(Math.max(man.y, Math.min(...ys)), Math.max(...ys));
+    out.push({ id: uid('fb'), floor: r.floor, layer: 'heizung', poly: r.poly.map(p => [...p]), pattern: /bad|dusch/i.test(r.name) ? 'meander' : 'snail', spacing: /bad|dusch/i.test(r.name) ? 0.10 : 0.15, edge: 0.1, dir: 'auto', pipe: 'fbhrohr', manifold: man.id, room: r.id, conn: [r3(cx), r3(cy)] });
+  }
+  return out;
+}
+
+function tasks(start) {
+  const t = (id, name, layer, s, dur, deps, res) => ({ id, name, layer, rooms: [], start: s, duration: dur, deps, resources: res, status: 'geplant', progress: 0, cost: 0, note: '' });
+  return [
+    t('m1', 'Bodenplatte und Rohbau EG', 'arch', start, 15, [], [{ res: 'res_ei', hours: 40 }]),
+    t('m2', 'Rohbau OG und Decke', 'arch', null, 12, ['m1'], []),
+    t('m3', 'Dachstuhl und Eindeckung', 'arch', null, 8, ['m2'], [{ res: 'res_z', hours: 120 }]),
+    t('m4', 'Fenster und Haustür', 'arch', null, 3, ['m3'], []),
+    t('m5', 'Elektroinstallation Rohmontage', 'strom', null, 8, ['m4'], [{ res: 'res_e', hours: 90 }]),
+    t('m6', 'Sanitär und Lüftung Rohmontage', 'wasser', null, 8, ['m4'], [{ res: 'res_s', hours: 80 }]),
+    t('m7', 'Wärmepumpe und Fußbodenheizung', 'heizung', null, 6, ['m6'], [{ res: 'res_s', hours: 70 }]),
+    t('m8', 'Estrich (inkl. Trocknung)', 'ausbau', null, 25, ['m5', 'm7'], []),
+    t('m9', 'Innenputz und Malerarbeiten', 'ausbau', null, 10, ['m8'], [{ res: 'res_ei', hours: 60 }]),
+    t('m10', 'Bodenbeläge, Fliesen, Endmontage', 'ausbau', null, 10, ['m9'], [{ res: 'res_ei', hours: 50 }]),
+  ];
+}
+
+function buildMusterhaus() {
+  const start = (() => { const d = new Date(); d.setMonth(d.getMonth() + 1, 1); while (d.getDay() !== 1) d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+  const rs = rooms();
+  const { items, lines, ve, vo } = installs();
+  const blank = { src: '', x: 0, y: 0, w: 20, h: 20, opacity: 0.5, visible: false };
+  const cat = catalog();
+  cat.push({ id: 'k_wp', name: 'Luft/Wasser-Wärmepumpe 7 kW', layer: 'heizung', unit: 'Stk', price: 14500, supplier: '', symbol: 'erzeuger' });
+  for (const c of cat) if (c.id === 'k_we') delete c.symbol;
+  return {
+    version: 1, id: 'musterhaus-efh', name: 'Musterhaus Einfamilienhaus (Beispiel)',
+    meta: { address: 'Musterstraße 1, 12345 Musterstadt', client: 'Familie Muster', architect: '–', planNo: 'Beispiel', budget: 480000, start,
+      note: 'Frei erfundenes Übungsbeispiel (kein reales Gebäude): EFH-Neubau, 2 Vollgeschosse, Außenmaß 10,00 × 9,00 m, Außenwand 36,5 cm, Luft/Wasser-Wärmepumpe mit Fußbodenheizung. Kennwerte angelehnt an übliche Norm- und Lehrbeispiele (DIN EN 12831, GEG-Referenzgebäude). Preise und Termine sind Beispielwerte.' },
+    floors: [
+      { id: 'EG', name: 'Erdgeschoss', level: 0, height: 2.6, underlay: { ...blank } },
+      { id: 'OG', name: 'Obergeschoss', level: 2.85, height: 2.5, underlay: { ...blank } },
+    ],
+    rooms: rs, walls: walls(),
+    stairs: [{ id: 's_m1', floor: 'EG', x: 8.2, y: 4.1, w: 1.0, l: 3.75, dir: 's', steps: 16, rise: 2.85, name: 'Treppe EG–OG', toFloor: 'OG' }],
+    items, lines, heats: heats(rs, ve, vo),
+    wallTypes: [
+      { id: 'wt_aw', name: 'Außenwand Ziegel 36,5', color: '#b5523b', t: 0.365, u: 0.24, ext: true, layers: 'Hochlochziegel 36,5 cm, Putz innen/außen' },
+      { id: 'wt_iwt', name: 'Innenwand tragend 17,5', color: '#6d6d6d', t: 0.175, u: 0, ext: false, layers: 'Kalksandstein 17,5 cm' },
+      { id: 'wt_iw', name: 'Innenwand 11,5', color: '#9a9a9a', t: 0.115, u: 0, ext: false, layers: 'Kalksandstein 11,5 cm' },
+    ],
+    heat: { te: -12, vl: 35, rl: 28, n: 0.5, uFloor: 0.30, uRoof: 0.20, uExt: 0.24, bUnheated: 0.5, tiWohn: 20, tiBad: 24, tiNeben: 15, simul: 0.6 },
+    catalog: cat,
+    bom: [
+      { id: 'mb1', catalogId: 'k_estrich', name: '', layer: 'ausbau', unit: 'm²', mode: 'rooms', rooms: rs.filter(r => r.category === 'wohn' && r.factor >= 0.5).map(r => r.id), factor: 1, qty: 0, price: null, taskId: 'm8', status: 'geplant', note: 'alle beheizten Räume' },
+      { id: 'mb2', catalogId: 'k_fliese', name: '', layer: 'ausbau', unit: 'm²', mode: 'rooms', rooms: ['m_e05', 'm_o04', 'm_e02'], factor: 1.1, qty: 0, price: null, taskId: 'm10', status: 'geplant', note: '+10 % Verschnitt' },
+      { id: 'mb3', catalogId: 'k_vinyl', name: '', layer: 'ausbau', unit: 'm²', mode: 'rooms', rooms: ['m_e01', 'm_e04', 'm_o01', 'm_o02', 'm_o03'], factor: 1.08, qty: 0, price: null, taskId: 'm10', status: 'geplant', note: '' },
+      { id: 'mb4', catalogId: 'k_farbe', name: '', layer: 'ausbau', unit: 'l', mode: 'manual', rooms: [], factor: 1, qty: 60, price: null, taskId: 'm9', status: 'geplant', note: '' },
+    ],
+    tasks: tasks(start), resources: resources(),
+    taskForLayer: { strom: 'm5', daten: 'm5', wasser: 'm6', abwasser: 'm6', heizung: 'm7', lueftung: 'm6' },
+    labelDefault: { nr: true, name: true, area: true, level: false, height: false },
+  };
+}
+
+return { buildMusterhaus };
 })();
 // ===== js/core/wm.js =====
 __m['js/core/wm.js'] = (() => {
@@ -1899,7 +2115,7 @@ function createPlan(root, params, api) {
     draw();
   }
 
-  const off = on(what => { if (what === 'save') return; if (what === 'all' || what === 'proj') buildToolbar(); draw(); });
+  const off = on(what => { if (what === 'save') return; if (S.p && !floor(v.floor) && S.p.floors[0]) { v.floor = S.p.floors[0].id; api.setParams({ floor: v.floor }); v.fitted = false; v.touched = false; buildToolbar(); } if (what === 'all' || what === 'proj') buildToolbar(); draw(); });
   let lastW = 0, lastH = 0;
   const ro = new ResizeObserver(() => { const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return; if (!v.touched) fit(); else if (lastW) { v.ox += (W - lastW) / 2; v.oy += (H - lastH) / 2; draw(); } else draw(); lastW = W; lastH = H; }); ro.observe(svg);
   buildToolbar();
@@ -1966,7 +2182,8 @@ __m['js/core/datei.js'] = (() => {
 // Mit Chrome/Edge bleibt die Datei verknüpft und wird bei jeder Änderung automatisch gespeichert.
 const {S, on, emit, setProject, toast, scheduleSave} = __m['js/core/store.js'];
 const {getLayout, applyLayout} = __m['js/core/wm.js'];
-const {debounce} = __m['js/core/util.js'];
+const {debounce, uid, clone, today} = __m['js/core/util.js'];
+const {dialog} = __m['js/core/dialog.js'];
 
 const FORMAT = 'hausplaner-projekt';
 const F = { handle: null, name: '', auto: true, dirty: false, last: null };
@@ -2026,7 +2243,25 @@ const changed = () => { F.dirty = true; autoWrite(); };
 on(what => { if (what === 'sel' || what === 'save' || what === 'plan') return; changed(); });
 window.addEventListener('hp:layout', changed);
 
-return { F, FORMAT, download, fileText, openFile, openProjectData, projectFile, saveAs, saveFile };
+// Neues Projekt: leer (Geschosse, Katalog, Typen und Einstellungen werden übernommen) oder als Kopie des aktuellen
+async function newProject(copy = false) {
+  const r = await dialog(copy ? 'Kopie als neues Projekt' : 'Neues Projekt', [{ k: 'name', label: 'Projektname', value: copy ? (S.p.name || 'Projekt') + ' (Kopie)' : '' }], { ok: 'Anlegen', note: copy ? 'Das aktuelle Projekt bleibt unverändert erhalten.' : 'Geschosse, Materialkatalog, Ressourcen, Wand- und Bauteiltypen werden übernommen, Zeichnung und Aufgaben sind leer.' });
+  if (!r || !r.name.trim()) return false;
+  let p;
+  if (copy) p = clone(S.p);
+  else {
+    const o = S.p;
+    p = { version: o.version, meta: { start: today() }, floors: clone(o.floors).map(f => ({ ...f, underlay: { src: '', x: 0, y: 0, w: 20, h: 20, opacity: 0.5, visible: false } })),
+      catalog: clone(o.catalog || []), resources: clone(o.resources || []), wallTypes: clone(o.wallTypes || []), customSymbols: clone(o.customSymbols || []), customLines: clone(o.customLines || []), heat: clone(o.heat || {}),
+      rooms: [], walls: [], stairs: [], items: [], lines: [], heats: [], bom: [], tasks: [], taskForLayer: {} };
+  }
+  p.id = uid('p'); p.name = r.name.trim();
+  setProject(p); F.handle = null; F.name = ''; F.dirty = true; scheduleSave(); emit('save');
+  toast('Neues Projekt angelegt: ' + p.name);
+  return true;
+}
+
+return { F, FORMAT, download, fileText, newProject, openFile, openProjectData, projectFile, saveAs, saveFile };
 })();
 // ===== js/core/cloud.js =====
 __m['js/core/cloud.js'] = (() => {
@@ -2080,17 +2315,17 @@ async function cloudSave() {
   if (!loggedIn()) return false;
   set('speichert online …');
   try {
-    await call('/rest/v1/projects?on_conflict=id', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { id: S.p.id, name: S.p.name || 'Projekt', data: projectFile() } });
+    await call('/rest/v1/hausplaner_projects?on_conflict=id', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { id: S.p.id, name: S.p.name || 'Projekt', data: projectFile() } });
     C.lastSync = new Date(); set('online gespeichert'); return true;
   } catch (e) { set('Fehler', e.message); return false; }
 }
-async function cloudList() { return call('/rest/v1/projects?select=id,name,updated_at&order=updated_at.desc'); }
+async function cloudList() { return call('/rest/v1/hausplaner_projects?select=id,name,updated_at&order=updated_at.desc'); }
 async function cloudLoad(id) {
-  const r = await call('/rest/v1/projects?select=data&id=eq.' + encodeURIComponent(id));
+  const r = await call('/rest/v1/hausplaner_projects?select=data&id=eq.' + encodeURIComponent(id));
   if (!r?.[0]) throw new Error('Projekt nicht gefunden');
   openProjectData(r[0].data, ''); C.lastSync = new Date(); set('online geladen');
 }
-async function cloudDelete(id) { await call('/rest/v1/projects?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }); }
+async function cloudDelete(id) { await call('/rest/v1/hausplaner_projects?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }); }
 
 // Automatisch online sichern, wenn angemeldet
 const autoSave = debounce(() => { if (C.auto && loggedIn()) cloudSave(); }, 4000);
@@ -2684,12 +2919,17 @@ const {LAYERS, layer, SYMBOLS, symbol, LINE_TYPES, CATEGORIES, STATUS, BOM_STATU
 const {openPanel, panelsOf, focusPanel, instance} = __m['js/core/wm.js'];
 const {view, inp, numIn, selIn, layerOpts, roomName, lchip, btn, openRoom, showInPlan, copy, kpi} = __m['js/views/common.js'];
 const {buildSample} = __m['js/data/beispiel.js'];
-const {F, saveAs, saveFile, openFile, openProjectData, fileText, download} = __m['js/core/datei.js'];
+const {buildMusterhaus} = __m['js/data/musterhaus.js'];
+const {F, saveAs, saveFile, openFile, openProjectData, fileText, download, newProject} = __m['js/core/datei.js'];
 const {C, configure, signIn, signUp, signOut, loggedIn, cloudSave, cloudList, cloudLoad, cloudDelete, setAuto} = __m['js/core/cloud.js'];
 
 function createData(root) {
   let list = null, pw = '';
   const vw = view(root, el => {
+    // ---------- Projekt ----------
+    el.append(h('h3', { text: 'Projekt: ' + (S.p.name || '') }), h('div', { class: 'row' },
+      btn('Neues Projekt …', async () => { if (await newProject(false) && loggedIn()) cloudSave(); }),
+      btn('Kopie als neues Projekt …', async () => { if (await newProject(true) && loggedIn()) cloudSave(); }, 'ghost')));
     // ---------- Projektdatei ----------
     const fsa = typeof window.showSaveFilePicker === 'function';
     el.append(h('h3', { text: 'Projektdatei (JSON)' }),
@@ -2700,7 +2940,7 @@ function createData(root) {
 
     // ---------- Supabase ----------
     el.append(h('h3', { text: 'Online-Speicher (Supabase)' }));
-    el.append(h('p', { class: 'muted', text: 'Einmalig: in Supabase ein Projekt anlegen, im SQL-Editor die Datei supabase/schema.sql ausführen, dann hier Projekt-URL und „anon public“-Schlüssel eintragen (Settings → API). Den „service_role“-Schlüssel nie eintragen. Danach mit E-Mail und Passwort anmelden; jeder sieht nur seine eigenen Projekte.' }));
+    el.append(h('p', { class: 'muted', text: 'Einmalig: in Supabase ein Projekt anlegen, im SQL-Editor die Datei supabase/schema.sql ausführen, dann hier Projekt-URL und Publishable-Schlüssel (sb_publishable_…) eintragen (Project Settings → API Keys). Den „service_role“-Schlüssel nie eintragen. Danach mit E-Mail und Passwort anmelden; jeder sieht nur seine eigenen Projekte.' }));
     el.append(h('div', { class: 'grid2' },
       h('label', { class: 'f' }, h('span', { text: 'Projekt-URL' }), inp(C.url, v => configure(v, C.key), { ph: 'https://xxxx.supabase.co' })),
       h('label', { class: 'f' }, h('span', { text: 'anon public key' }), inp(C.key, v => configure(C.url, v), { ph: 'eyJ…' }))));
@@ -2711,7 +2951,7 @@ function createData(root) {
         h('div', { class: 'row' }, btn('Anmelden', async () => { if (await signIn(em.value.trim(), pwi.value)) { pw = ''; toast('Bei Supabase angemeldet'); } }), btn('Konto anlegen', async () => { await signUp(em.value.trim(), pwi.value); }, 'ghost')));
     } else {
       el.append(h('p', { text: `Angemeldet als ${C.session.user || C.email}. Status: ${C.state}${C.lastSync ? ' (' + C.lastSync.toLocaleTimeString('de-DE') + ')' : ''}` }),
-        h('div', { class: 'row' }, btn('Jetzt online speichern', cloudSave), btn('Meine Projekte …', async () => { try { list = await cloudList(); } catch (e) { toast(e.message); } vw.update(); }, 'ghost'),
+        h('div', { class: 'row' }, btn('Jetzt online speichern', cloudSave), btn('Als neues Projekt online …', async () => { if (await newProject(true)) cloudSave(); }, 'ghost'), btn('Meine Projekte …', async () => { try { list = await cloudList(); } catch (e) { toast(e.message); } vw.update(); }, 'ghost'),
           h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: C.auto ? 'checked' : null, onchange: e => setAuto(e.target.checked) }), ' automatisch online speichern'), btn('Abmelden', () => { signOut(); list = null; }, 'ghost')));
       if (list) el.append(list.length ? h('table', { class: 'tbl compact' }, h('tbody', {}, ...list.map(x => h('tr', { class: x.id === S.p.id ? 'on' : '' }, h('td', { text: x.name }), h('td', { text: new Date(x.updated_at).toLocaleString('de-DE') }),
         h('td', {}, btn('Öffnen', async () => { try { await cloudLoad(x.id); } catch (e) { toast(e.message); } }, 'ghost'), x.id !== S.p.id ? btn('Löschen', async () => { if (confirm(`Projekt „${x.name}“ online löschen?`)) { await cloudDelete(x.id); list = await cloudList(); vw.update(); } }, 'ghost danger') : null))))) : h('p', { class: 'muted', text: 'Noch keine Projekte online.' }));
@@ -2723,12 +2963,21 @@ function createData(root) {
     const ta = h('textarea', { rows: 5, class: 'mono', placeholder: 'Projektdatei (JSON) hier einfügen …', 'aria-label': 'Projekt-JSON' });
     el.append(h('div', { class: 'row' }, btn('Projektdatei in Zwischenablage', () => navigator.clipboard?.writeText(fileText()).then(() => toast('In die Zwischenablage kopiert'), () => { ta.value = fileText(); toast('Kopieren nicht erlaubt – Text unten markieren und kopieren'); }), 'ghost')),
       ta, h('div', { class: 'row' }, btn('Eingefügten Text öffnen', () => { try { openProjectData(JSON.parse(ta.value)); } catch (e) { toast('Ungültige Projektdatei'); } }, 'ghost')));
-    el.append(h('h3', { text: 'Zurücksetzen' }), h('p', { class: 'muted', text: 'Lädt das Beispielprojekt neu. Rückgängig ist möglich (Strg+Z).' }),
-      h('div', { class: 'row' }, btn('Beispielprojekt neu laden', async () => { const s = await buildSample(); s.id = S.p.id; s.meta.start = s.tasks[0].start; commit('Beispiel laden', P => { for (const k of Object.keys(P)) delete P[k]; Object.assign(P, s); }); }, 'ghost danger')));
+    el.append(h('h3', { text: 'Beispielprojekte' }), h('p', { class: 'muted', text: 'Ersetzt das geöffnete Projekt (vorher speichern!). Rückgängig ist mit Strg+Z möglich.' }),
+      h('div', { class: 'row' },
+        btn('Musterhaus (EFH-Neubau) laden', () => loadExample(buildMusterhaus()), 'ghost'),
+        btn('Bestandsumbau (Plan 1282) laden', async () => { const s = await buildSample(); s.meta.start = s.tasks[0].start; loadExample(s); }, 'ghost')));
   });
   // Speicher-Status (Datei, Supabase) live nachführen, solange nicht getippt wird
   const off = on(w => { if (w !== 'save') return; const a = document.activeElement; if (a && root.contains(a) && /INPUT|TEXTAREA/.test(a.tagName)) return; vw.update(); });
   return { update: vw.update, destroy: () => { off(); vw.destroy(); } };
+}
+
+function loadExample(p) {
+  commit('Beispiel laden', P => { for (const k of Object.keys(P)) delete P[k]; Object.assign(P, p); });
+  setProject(S.p, { keepUndo: true });
+  window.dispatchEvent(new Event('hp:reset-layout'));
+  toast('Geladen: ' + p.name);
 }
 
 return { createData };
@@ -2871,7 +3120,9 @@ const SIM = {
     const VR = its.filter(i => !symbol(i.type).source).reduce((s, i) => s + par(i, 'flow'), 0);
     const VS = VR <= 0.2 ? VR : 1.48 * VR ** 0.19 - 0.94;
     res.rows.push(['Summe Berechnungsdurchfluss ΣVR', VR, 'l/s'], ['Spitzendurchfluss VS', VS, 'l/s']);
-    for (const t of lineTypesIn(c)) { const v = velocity(VS, t.di); if (v != null) res.rows.push([`Fließgeschwindigkeit ${t.name} (bei VS)`, v, 'm/s', v <= 2 ? 'ok' : 'warn']); if (v > 2) res.warn.push(`${t.name}: über 2 m/s – für Hauptleitung größeren Ø wählen.`); }
+    // Hauptleitung (größter Ø) bei Spitzendurchfluss, kleinere Rohre als Einzelzuleitung (größte Entnahmestelle)
+    const lts = lineTypesIn(c).filter(t => t.di).sort((a, b) => b.di - a.di); const vrMax = Math.max(0, ...its.filter(i => !symbol(i.type).source).map(i => par(i, 'flow')));
+    lts.forEach((t, i) => { const q = i === 0 ? VS : Math.min(VS, vrMax), v = velocity(q, t.di); res.rows.push([`Fließgeschwindigkeit ${t.name} (${i === 0 ? 'Hauptleitung bei VS' : 'Einzelzuleitung'})`, v, 'm/s', v <= 2 ? 'ok' : 'warn']); if (v > 2) res.warn.push(`${t.name}: über 2 m/s – größeren Ø wählen.`); });
     let far = 0; for (const it of its) { const L = A.dist[A.itemNode.get(it.id)]; if (isFinite(L)) far = Math.max(far, L); }
     if (srcs.length) res.rows.push(['Längster Fließweg', far, 'm']);
     if (srcs[0]) res.rows.push(['Versorgungsdruck', par(srcs[0], 'p', 4), 'bar']);
@@ -2889,13 +3140,15 @@ const SIM = {
     const Pgen = gen.reduce((s, i) => s + 1000 * par(i, 'power', 12), 0);
     const dT = Math.max(1, vl - rl), Q = (Phk + Pfbh) / (1.163 * dT); // l/h
     res.rows.push(['Vorlauf / Rücklauf', `${vl} / ${rl}`, '°C'], ['Leistung Heizkörper', Phk / 1000, 'kW'], ['Leistung Fußbodenheizung', Pfbh / 1000, 'kW'], ['Rohrlänge Fußbodenheizung', pipe, 'm']);
-    res.rows.push(['Wärmeerzeuger', Pgen / 1000, 'kW', Pgen >= Phk + Pfbh ? 'ok' : 'warn'], ['Volumenstrom', Q / 1000, 'm³/h']);
+    const hlTot = heatLoad().total, need = hlTot || Phk + Pfbh;
+    res.rows.push(['Wärmeerzeuger', Pgen / 1000, 'kW', Pgen >= need ? 'ok' : 'warn'], ['Volumenstrom (installierte Leistung)', Q / 1000, 'm³/h']);
     const pumps = its.filter(i => i.type === 'pumpe');
     if (pumps.length) { const pf = pumps.reduce((s, p) => Math.max(s, par(p, 'flow', 1.5)), 0); res.rows.push(['Pumpe max. Volumenstrom', pf, 'm³/h', pf >= Q / 1000 ? 'ok' : 'warn']); if (pf < Q / 1000) res.warn.push('Pumpe zu klein für den Volumenstrom.'); }
     else if (srcs.length) res.warn.push('Keine Umwälzpumpe im Netz (ggf. im Wärmeerzeuger integriert).');
-    for (const t of lineTypesIn(c)) { const v = velocity(Q / 3600, t.di); if (v != null) res.rows.push([`Fließgeschwindigkeit ${t.name}`, v, 'm/s', v <= 1 ? 'ok' : 'warn']); }
-    if (Pgen && Pgen < Phk + Pfbh) res.warn.push('Wärmeerzeuger kleiner als die installierte Heizleistung.');
-    const hl = heatLoad(); if (hl.total) res.rows.push(['Heizlast Gebäude (alle beheizten Räume)', hl.total / 1000, 'kW', Pgen >= hl.total ? 'ok' : 'warn']);
+    const big = lineTypesIn(c).filter(t => t.di).sort((a, b) => b.di - a.di)[0];
+    if (big) { const v = velocity(Q / 3600, big.di); res.rows.push([`Fließgeschwindigkeit Hauptleitung ${big.name}`, v, 'm/s', v <= 1 ? 'ok' : 'warn']); if (v > 1) res.warn.push('Hauptleitung über 1 m/s – Geräusche möglich, größeren Ø wählen.'); }
+    if (hlTot) res.rows.push(['Heizlast Gebäude (alle beheizten Räume)', hlTot / 1000, 'kW', Pgen >= hlTot ? 'ok' : 'warn']);
+    if (Pgen && Pgen < need) res.warn.push(hlTot ? 'Wärmeerzeuger kleiner als die Heizlast.' : 'Wärmeerzeuger kleiner als die installierte Heizleistung.');
   },
   lueftung(c, its, srcs, res) {
     const zu = its.filter(i => i.type === 'zuluft').reduce((s, i) => s + par(i, 'flow', 30), 0), ab = its.filter(i => i.type === 'abluft').reduce((s, i) => s + par(i, 'flow', 40), 0);
@@ -2992,6 +3245,7 @@ const {h, esc, num} = __m['js/core/util.js'];
 const {S, on, setProject, localLoad, connectDb, doUndo, doRedo, canUndo, canRedo, select, find, toast, roomGeoArea, emit} = __m['js/core/store.js'];
 const {LAYERS, layer} = __m['js/data/stammdaten.js'];
 const {buildSample} = __m['js/data/beispiel.js'];
+const {buildMusterhaus} = __m['js/data/musterhaus.js'];
 const {initWM, registerPanel, openPanel, focusPanel, restoreLayout, arrange, resetLayout} = __m['js/core/wm.js'];
 const {createPlan} = __m['js/plan/plan.js'];
 const V_eigenschaften = __m['js/views/eigenschaften.js'];
@@ -3072,8 +3326,9 @@ function sidebar() {
 
 function defaultLayout() {
   // Plan links, rechts oben Eigenschaften/Übersicht, rechts unten Auswertungen – alle aneinander angedockt
-  const a = openPanel('plan', { floor: 'EG' });
-  openPanel('plan', { floor: 'DG' }, { into: a, background: true }); openPanel('plan', { floor: 'UG' }, { into: a, background: true });
+  const fls = S.p.floors.map(f => f.id), first = fls.includes('EG') ? 'EG' : fls[0];
+  const a = openPanel('plan', { floor: first });
+  for (const f of fls) if (f !== first) openPanel('plan', { floor: f }, { into: a, background: true });
   const b = openPanel('props', {}, { dock: { pid: a, side: 'right', frac: 0.37 } });
   openPanel('overview', {}, { into: b, background: true });
   const c = openPanel('areas', {}, { dock: { pid: b, side: 'bottom', frac: 0.5 } });
@@ -3105,15 +3360,16 @@ async function boot() {
   });
   window.addEventListener('hp:open-props', () => openPanel('props'));
   window.addEventListener('hp:open', e => openPanel(e.detail));
+  window.addEventListener('hp:reset-layout', () => resetLayout(defaultLayout));
   on(what => { header(); if (what !== 'save' && what !== 'plan') sidebar(); });
   let p = localLoad(), fromLocal = !!p;
-  try { if (!p) { p = await buildSample(); p.meta.start = p.tasks[0].start; } }
+  try { if (!p) { p = buildMusterhaus(); } }
   catch (e) { document.getElementById('ws').append(h('p', { class: 'err', text: 'Beispieldaten konnten nicht geladen werden: ' + e.message })); return; }
   setProject(p);
   if (!restoreLayout()) defaultLayout();
   document.getElementById('boot')?.remove();
   connectDb(src => { if (src === 'remote') toast('Gespeicherten Projektstand geladen'); });
-  if (!fromLocal) setTimeout(() => toast('Beispielprojekt geladen: Plan 1282 mit 42 Räumen'), 600);
+  if (!fromLocal) setTimeout(() => toast('Musterhaus geladen – eigenes Projekt über „Neues Projekt“ oder „Öffnen“'), 600);
 }
 boot();
 

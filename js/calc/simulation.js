@@ -53,7 +53,9 @@ const SIM = {
     const VR = its.filter(i => !symbol(i.type).source).reduce((s, i) => s + par(i, 'flow'), 0);
     const VS = VR <= 0.2 ? VR : 1.48 * VR ** 0.19 - 0.94;
     res.rows.push(['Summe Berechnungsdurchfluss ΣVR', VR, 'l/s'], ['Spitzendurchfluss VS', VS, 'l/s']);
-    for (const t of lineTypesIn(c)) { const v = velocity(VS, t.di); if (v != null) res.rows.push([`Fließgeschwindigkeit ${t.name} (bei VS)`, v, 'm/s', v <= 2 ? 'ok' : 'warn']); if (v > 2) res.warn.push(`${t.name}: über 2 m/s – für Hauptleitung größeren Ø wählen.`); }
+    // Hauptleitung (größter Ø) bei Spitzendurchfluss, kleinere Rohre als Einzelzuleitung (größte Entnahmestelle)
+    const lts = lineTypesIn(c).filter(t => t.di).sort((a, b) => b.di - a.di); const vrMax = Math.max(0, ...its.filter(i => !symbol(i.type).source).map(i => par(i, 'flow')));
+    lts.forEach((t, i) => { const q = i === 0 ? VS : Math.min(VS, vrMax), v = velocity(q, t.di); res.rows.push([`Fließgeschwindigkeit ${t.name} (${i === 0 ? 'Hauptleitung bei VS' : 'Einzelzuleitung'})`, v, 'm/s', v <= 2 ? 'ok' : 'warn']); if (v > 2) res.warn.push(`${t.name}: über 2 m/s – größeren Ø wählen.`); });
     let far = 0; for (const it of its) { const L = A.dist[A.itemNode.get(it.id)]; if (isFinite(L)) far = Math.max(far, L); }
     if (srcs.length) res.rows.push(['Längster Fließweg', far, 'm']);
     if (srcs[0]) res.rows.push(['Versorgungsdruck', par(srcs[0], 'p', 4), 'bar']);
@@ -71,13 +73,15 @@ const SIM = {
     const Pgen = gen.reduce((s, i) => s + 1000 * par(i, 'power', 12), 0);
     const dT = Math.max(1, vl - rl), Q = (Phk + Pfbh) / (1.163 * dT); // l/h
     res.rows.push(['Vorlauf / Rücklauf', `${vl} / ${rl}`, '°C'], ['Leistung Heizkörper', Phk / 1000, 'kW'], ['Leistung Fußbodenheizung', Pfbh / 1000, 'kW'], ['Rohrlänge Fußbodenheizung', pipe, 'm']);
-    res.rows.push(['Wärmeerzeuger', Pgen / 1000, 'kW', Pgen >= Phk + Pfbh ? 'ok' : 'warn'], ['Volumenstrom', Q / 1000, 'm³/h']);
+    const hlTot = heatLoad().total, need = hlTot || Phk + Pfbh;
+    res.rows.push(['Wärmeerzeuger', Pgen / 1000, 'kW', Pgen >= need ? 'ok' : 'warn'], ['Volumenstrom (installierte Leistung)', Q / 1000, 'm³/h']);
     const pumps = its.filter(i => i.type === 'pumpe');
     if (pumps.length) { const pf = pumps.reduce((s, p) => Math.max(s, par(p, 'flow', 1.5)), 0); res.rows.push(['Pumpe max. Volumenstrom', pf, 'm³/h', pf >= Q / 1000 ? 'ok' : 'warn']); if (pf < Q / 1000) res.warn.push('Pumpe zu klein für den Volumenstrom.'); }
     else if (srcs.length) res.warn.push('Keine Umwälzpumpe im Netz (ggf. im Wärmeerzeuger integriert).');
-    for (const t of lineTypesIn(c)) { const v = velocity(Q / 3600, t.di); if (v != null) res.rows.push([`Fließgeschwindigkeit ${t.name}`, v, 'm/s', v <= 1 ? 'ok' : 'warn']); }
-    if (Pgen && Pgen < Phk + Pfbh) res.warn.push('Wärmeerzeuger kleiner als die installierte Heizleistung.');
-    const hl = heatLoad(); if (hl.total) res.rows.push(['Heizlast Gebäude (alle beheizten Räume)', hl.total / 1000, 'kW', Pgen >= hl.total ? 'ok' : 'warn']);
+    const big = lineTypesIn(c).filter(t => t.di).sort((a, b) => b.di - a.di)[0];
+    if (big) { const v = velocity(Q / 3600, big.di); res.rows.push([`Fließgeschwindigkeit Hauptleitung ${big.name}`, v, 'm/s', v <= 1 ? 'ok' : 'warn']); if (v > 1) res.warn.push('Hauptleitung über 1 m/s – Geräusche möglich, größeren Ø wählen.'); }
+    if (hlTot) res.rows.push(['Heizlast Gebäude (alle beheizten Räume)', hlTot / 1000, 'kW', Pgen >= hlTot ? 'ok' : 'warn']);
+    if (Pgen && Pgen < need) res.warn.push(hlTot ? 'Wärmeerzeuger kleiner als die Heizlast.' : 'Wärmeerzeuger kleiner als die installierte Heizleistung.');
   },
   lueftung(c, its, srcs, res) {
     const zu = its.filter(i => i.type === 'zuluft').reduce((s, i) => s + par(i, 'flow', 30), 0), ab = its.filter(i => i.type === 'abluft').reduce((s, i) => s + par(i, 'flow', 40), 0);

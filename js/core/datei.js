@@ -2,7 +2,8 @@
 // Mit Chrome/Edge bleibt die Datei verknüpft und wird bei jeder Änderung automatisch gespeichert.
 import { S, on, emit, setProject, toast, scheduleSave } from './store.js';
 import { getLayout, applyLayout } from './wm.js';
-import { debounce } from './util.js';
+import { debounce, uid, clone, today } from './util.js';
+import { dialog } from './dialog.js';
 
 export const FORMAT = 'hausplaner-projekt';
 export const F = { handle: null, name: '', auto: true, dirty: false, last: null };
@@ -61,3 +62,21 @@ const autoWrite = debounce(() => { if (F.handle && F.auto && F.dirty) writeHandl
 const changed = () => { F.dirty = true; autoWrite(); };
 on(what => { if (what === 'sel' || what === 'save' || what === 'plan') return; changed(); });
 window.addEventListener('hp:layout', changed);
+
+// Neues Projekt: leer (Geschosse, Katalog, Typen und Einstellungen werden übernommen) oder als Kopie des aktuellen
+export async function newProject(copy = false) {
+  const r = await dialog(copy ? 'Kopie als neues Projekt' : 'Neues Projekt', [{ k: 'name', label: 'Projektname', value: copy ? (S.p.name || 'Projekt') + ' (Kopie)' : '' }], { ok: 'Anlegen', note: copy ? 'Das aktuelle Projekt bleibt unverändert erhalten.' : 'Geschosse, Materialkatalog, Ressourcen, Wand- und Bauteiltypen werden übernommen, Zeichnung und Aufgaben sind leer.' });
+  if (!r || !r.name.trim()) return false;
+  let p;
+  if (copy) p = clone(S.p);
+  else {
+    const o = S.p;
+    p = { version: o.version, meta: { start: today() }, floors: clone(o.floors).map(f => ({ ...f, underlay: { src: '', x: 0, y: 0, w: 20, h: 20, opacity: 0.5, visible: false } })),
+      catalog: clone(o.catalog || []), resources: clone(o.resources || []), wallTypes: clone(o.wallTypes || []), customSymbols: clone(o.customSymbols || []), customLines: clone(o.customLines || []), heat: clone(o.heat || {}),
+      rooms: [], walls: [], stairs: [], items: [], lines: [], heats: [], bom: [], tasks: [], taskForLayer: {} };
+  }
+  p.id = uid('p'); p.name = r.name.trim();
+  setProject(p); F.handle = null; F.name = ''; F.dirty = true; scheduleSave(); emit('save');
+  toast('Neues Projekt angelegt: ' + p.name);
+  return true;
+}

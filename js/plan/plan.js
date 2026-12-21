@@ -450,7 +450,7 @@ export function createPlan(root, params, api) {
     draw();
   }
 
-  const off = on(what => { if (what === 'save') return; if (what === 'all' || what === 'proj') buildToolbar(); draw(); });
+  const off = on(what => { if (what === 'save') return; if (S.p && !floor(v.floor) && S.p.floors[0]) { v.floor = S.p.floors[0].id; api.setParams({ floor: v.floor }); v.fitted = false; v.touched = false; buildToolbar(); } if (what === 'all' || what === 'proj') buildToolbar(); draw(); });
   let lastW = 0, lastH = 0;
   const ro = new ResizeObserver(() => { const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return; if (!v.touched) fit(); else if (lastW) { v.ox += (W - lastW) / 2; v.oy += (H - lastH) / 2; draw(); } else draw(); lastW = W; lastH = H; }); ro.observe(svg);
   buildToolbar();

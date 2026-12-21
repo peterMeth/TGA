@@ -3,6 +3,7 @@ import { h, esc, num } from './core/util.js';
 import { S, on, setProject, localLoad, connectDb, doUndo, doRedo, canUndo, canRedo, select, find, toast, roomGeoArea, emit } from './core/store.js';
 import { LAYERS, layer } from './data/stammdaten.js';
 import { buildSample } from './data/beispiel.js';
+import { buildMusterhaus } from './data/musterhaus.js';
 import { initWM, registerPanel, openPanel, focusPanel, restoreLayout, arrange, resetLayout } from './core/wm.js';
 import { createPlan } from './plan/plan.js';
 import * as V_eigenschaften from './views/eigenschaften.js';
@@ -83,8 +84,9 @@ function sidebar() {
 
 function defaultLayout() {
   // Plan links, rechts oben Eigenschaften/Übersicht, rechts unten Auswertungen – alle aneinander angedockt
-  const a = openPanel('plan', { floor: 'EG' });
-  openPanel('plan', { floor: 'DG' }, { into: a, background: true }); openPanel('plan', { floor: 'UG' }, { into: a, background: true });
+  const fls = S.p.floors.map(f => f.id), first = fls.includes('EG') ? 'EG' : fls[0];
+  const a = openPanel('plan', { floor: first });
+  for (const f of fls) if (f !== first) openPanel('plan', { floor: f }, { into: a, background: true });
   const b = openPanel('props', {}, { dock: { pid: a, side: 'right', frac: 0.37 } });
   openPanel('overview', {}, { into: b, background: true });
   const c = openPanel('areas', {}, { dock: { pid: b, side: 'bottom', frac: 0.5 } });
@@ -116,14 +118,15 @@ async function boot() {
   });
   window.addEventListener('hp:open-props', () => openPanel('props'));
   window.addEventListener('hp:open', e => openPanel(e.detail));
+  window.addEventListener('hp:reset-layout', () => resetLayout(defaultLayout));
   on(what => { header(); if (what !== 'save' && what !== 'plan') sidebar(); });
   let p = localLoad(), fromLocal = !!p;
-  try { if (!p) { p = await buildSample(); p.meta.start = p.tasks[0].start; } }
+  try { if (!p) { p = buildMusterhaus(); } }
   catch (e) { document.getElementById('ws').append(h('p', { class: 'err', text: 'Beispieldaten konnten nicht geladen werden: ' + e.message })); return; }
   setProject(p);
   if (!restoreLayout()) defaultLayout();
   document.getElementById('boot')?.remove();
   connectDb(src => { if (src === 'remote') toast('Gespeicherten Projektstand geladen'); });
-  if (!fromLocal) setTimeout(() => toast('Beispielprojekt geladen: Plan 1282 mit 42 Räumen'), 600);
+  if (!fromLocal) setTimeout(() => toast('Musterhaus geladen – eigenes Projekt über „Neues Projekt“ oder „Öffnen“'), 600);
 }
 boot();
